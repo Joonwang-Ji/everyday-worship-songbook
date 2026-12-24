@@ -358,11 +358,29 @@
     const items = [];
     parsed.lines.forEach((ln, i) => {
       if (ln.type === 'ref' && isOpen(i) && ln.src >= 0) {
-        items.push({ ln: { type: 'comment', text: ln.id + (ln.rest ? ' ' + ln.rest : '') }, i, ri: i });
+        items.push({ ln: { type: 'comment', text: ln.id + (ln.rest ? ' ' + ln.rest : ''), times: ln.times }, i, ri: i });
         sectionBody(parsed, ln.src).forEach((b) => items.push({ ln: b, i, ri: i }));
       } else items.push({ ln, i });
     });
-    for (const { ln, i, ri } of items) {
+    // 53차: 송폼 순서 악보(arranged)에서는 이름표에 구간 종류 색을 주고, 이어지는 자리표시를 가로 한 줄(.refrow)로 묶는다
+    const tone = (text) => {
+      if (!parsed.arranged) return '';
+      const c = Sections.canon(text);
+      return ' k-' + (c && c.kind === 'C' ? 'c' : c && c.kind === 'V' ? 'v' : c && c.kind === 'B' ? 'b' : 'x');
+    };
+    const xn = (ln) => (ln.times > 1 ? ' ×' + ln.times : '');
+    let inRow = false;
+    const nextIsRef = (k) => {
+      while (k < items.length && items[k].ln.type === 'blank') k++;
+      return k < items.length && items[k].ln.type === 'ref';
+    };
+    for (let n = 0; n < items.length; n++) {
+      const { ln, i, ri } = items[n];
+      if (parsed.arranged) {
+        if (inRow && ln.type === 'blank' && nextIsRef(n + 1)) continue;
+        if (inRow && ln.type !== 'ref') { out.push('</div>'); inRow = false; }
+        if (!inRow && ln.type === 'ref') { closePart(); out.push('<div class="refrow">'); inRow = true; }
+      }
       const sAttr = (k) => (k >= 0 ? ' data-s="' + k + '"' : '') + (ri !== undefined ? ' data-ri="' + ri + '"' : '');
       if (ln.type === 'blank') {
         closeChorus();
@@ -374,12 +392,12 @@
         usedBreak = true;
       } else if (ln.type === 'ref') {
         closeChorus();
-        const txt = nameOf(ln.id + (ln.rest ? ' ' + ln.rest : ''));
+        const txt = nameOf(ln.id + (ln.rest ? ' ' + ln.rest : '')) + xn(ln);
         // 27차: 구간 이름표 한 줄만 쓴다(아랫줄 없음). 이름 옆의 ↻가 "위와 같음"이고, 이름표를 탭하면 그 자리에서 펼친다.
         const chip =
           ln.src >= 0
-            ? '<div class="cm refc" data-ri="' + i + '" role="button" tabindex="0" title="탭하면 펼쳐요">' + esc(txt) + ' ↻</div>'
-            : '<div class="cm refc orphan" data-ri="' + i + '">' + esc(txt) + ' ↻ · 원본 구간이 없어요</div>';
+            ? '<div class="cm refc' + tone(ln.id) + '" data-ri="' + i + '" role="button" tabindex="0" title="탭하면 펼쳐요">' + esc(txt) + ' ↻</div>'
+            : '<div class="cm refc orphan' + tone(ln.id) + '" data-ri="' + i + '">' + esc(txt) + ' ↻ · 원본 구간이 없어요</div>';
         if (o.parts) {
           closePart();
           out.push('<div class="part refp" data-s="' + secAt(i) + '" data-ri="' + i + '" data-src="' + ln.src + '">' + chip + '</div>');
@@ -410,7 +428,7 @@
           openPart(sAttr(secAt(i)) + (ri !== undefined ? ' data-open="1"' : ''));
         }
         closeChorus();
-        out.push('<div class="cm' + (ri !== undefined ? ' refopen' : '') + (ln.free ? ' free' : '') + '"' + (ri !== undefined ? ' data-ri="' + ri + '" role="button" tabindex="0" title="탭하면 접어요"' : '') + '>' + esc(nameOf(ln.text)) + '</div>');
+        out.push('<div class="cm' + (ri !== undefined ? ' refopen' : '') + (ln.free ? ' free' : '') + tone(ln.text) + '"' + (ri !== undefined ? ' data-ri="' + ri + '" role="button" tabindex="0" title="탭하면 접어요"' : '') + '>' + esc(nameOf(ln.text) + xn(ln)) + '</div>');
       } else {
         const anc = ln.bi !== undefined && ri === undefined ? ' data-bl="' + ln.bi + '" data-h="' + (ln.h || '') + '" data-v="' + (ln.bv !== undefined ? ln.bv : o.v || 0) + '"' + (ln.occ ? ' data-o="' + esc(ln.occ) + '" data-p="' + esc(ln.occp || '') + '"' : '') : '';
         if (o.parts) {
@@ -443,6 +461,7 @@
     }
     if (o.parts) closePart();
     closeChorus();
+    if (inRow) out.push('</div>');
     return out.join('');
   }
 

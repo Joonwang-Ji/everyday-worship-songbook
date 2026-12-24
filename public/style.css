@@ -586,6 +586,22 @@ html:has(body.ink-open) { background: #2b2b2b; }
 .cm.refopen::after { content: ' ↻'; opacity: .6; }
 .score .part.refp { break-inside: avoid; }
 .score .cm.refc { break-inside: avoid; }
+/* 53차: 송폼 순서 악보 — 구간 종류별 이름표 색(코드 색과 겹치지 않게 빨강·주황은 안 씀)과 자리표시 가로 한 줄 */
+:root, .play.light { --kc: #2458b3; --kc-bg: #e3ecfb; --kv: #246b39; --kv-bg: #e2f2e5; --kb: #6a3fb0; --kb-bg: #efe7fb; --kx: #555d66; --kx-bg: #e9ebee; }
+@media (prefers-color-scheme: dark) { :root { --kc: #92b8ff; --kc-bg: #1b2943; --kv: #8fd6a0; --kv-bg: #1a3123; --kb: #c6a8ff; --kb-bg: #2b2142; --kx: #b4bcc3; --kx-bg: #262d31; } }
+.play.dark { --kc: #92b8ff; --kc-bg: #1b2943; --kv: #8fd6a0; --kv-bg: #1a3123; --kb: #c6a8ff; --kb-bg: #2b2142; --kx: #b4bcc3; --kx-bg: #262d31; }
+.play.light { --kc: #2458b3; --kc-bg: #e3ecfb; --kv: #246b39; --kv-bg: #e2f2e5; --kb: #6a3fb0; --kb-bg: #efe7fb; --kx: #555d66; --kx-bg: #e9ebee; }
+.cm.k-c { --k: var(--kc); --k-bg: var(--kc-bg); }
+.cm.k-v { --k: var(--kv); --k-bg: var(--kv-bg); }
+.cm.k-b { --k: var(--kb); --k-bg: var(--kb-bg); }
+.cm.k-x { --k: var(--kx); --k-bg: var(--kx-bg); }
+.cm[class*=" k-"] { color: var(--k); background: var(--k-bg); }
+.cm.refc[class*=" k-"] { background: transparent; border-color: var(--k); }
+.cm.refc.orphan[class*=" k-"] { color: var(--danger); border-color: var(--danger); }
+.part:has(> .cm.k-c) > .chorus { border-left-color: var(--kc); }
+.refrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 14px 0 4px; break-inside: avoid; }
+.score .refrow .cm, .play-body.paged .score .refrow .cm { margin: 0; }
+.refrow .cm::before { content: '→ '; opacity: .7; }
 .ps-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .ps-form code { font-size: 14px; font-weight: 700; color: var(--brand); overflow-wrap: anywhere; }
 .ps-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
