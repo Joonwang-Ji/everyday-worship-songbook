@@ -196,6 +196,15 @@
     const used = new Set();
     const missing = [];
     let prevSec = ''; // 42차: 직전 구간 키(회차 필기가 송폼 순서 변경을 따라가는 단서)
+    // 53차: 바로 이어지는 같은 구간(같은 키·버전)은 앞 이름표에 ×횟수로 합친다. tail = 마지막으로 놓은 구간의 이름표·자리표시 줄
+    let tail = null;
+    const merge = (id, here) => {
+      if (!tail || tail.id !== id || tail.here !== here) return false;
+      while (lines.length && lines[lines.length - 1].type === 'blank') lines.pop();
+      tail.line.times = (tail.line.times || 1) + 1;
+      return true;
+    };
+    const put = (line, id, here) => { lines.push(line); tail = { line, id, here }; };
     for (const tok of toks) {
       if (/^\(/.test(tok)) continue;
       if (isKeyChange(tok)) {
@@ -205,6 +214,7 @@
         ks += d;
         if (lines.length && lines[lines.length - 1].type !== 'blank') lines.push({ type: 'blank' });
         lines.push({ type: 'keychg', text: st ? keyStepText(st) : '♯ 전조', ks });
+        tail = null;
         continue;
       }
       const { base, n } = splitRepeat(tok);
@@ -214,6 +224,7 @@
         //  악보에 같은 이름의 구간({comment: 감사하리})이 있으면 그 줄들을, 없으면 이름만.
         const name = String(base).trim();
         if (!name) continue;
+        tail = null;
         const fi = secs.findIndex((x) => !x.isRef && !x.id && String(x.label || '').trim() === name);
         const fkey = '~' + name;
         nthOf[fkey] = (nthOf[fkey] || 0) + 1;
@@ -243,18 +254,19 @@
       const si = findIn(P.sections || [], id);
       const times = Math.max(1, n);
       for (let r = 0; r < times; r++) {
+        const here = ks + '|' + (P === parsed ? 'p' : vid);
+        if (merge(id, here)) continue;
         if (lines.length && lines[lines.length - 1].type !== 'blank') lines.push({ type: 'blank' });
         if (si < 0) {
-          if (r === 0) { lines.push({ type: 'comment', text: id }); missing.push(tok); }
-          else lines.push({ type: 'ref', id, rest: '', raw: id });
+          put({ type: 'comment', text: id }, id, here);
+          if (r === 0) missing.push(tok);
           continue;
         }
         if (P === parsed) used.add(si); else usedKinds.add(Sections.kindKey(id));
-        const here = ks + '|' + (P === parsed ? 'p' : vid);
         if (id in last && last[id] === here) {
-          lines.push({ type: 'ref', id, rest: '', raw: id });
+          put({ type: 'ref', id, rest: '', raw: id }, id, here);
         } else {
-          lines.push({ type: 'comment', text: id });
+          put({ type: 'comment', text: id }, id, here);
           const occ = id + '#' + nthOf[id] + (times > 1 ? '.' + (r + 1) : '');
           for (const b of Chord.sectionBody(P, si)) lines.push(Object.assign({}, b, ks ? { ks } : {}, { occ, occp: prevHere }, P === parsed ? {} : { bv: vid }));
         }
